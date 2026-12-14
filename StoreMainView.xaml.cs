@@ -135,7 +135,12 @@ namespace Store.Views.Main
 
         private void BreadcrumbSection_Click(object sender, RoutedEventArgs e)
         {
-            OpenTechReservPopup(sender as DependencyObject);
+            var button = sender as Button;
+            var main = DataContext as StoreMainViewModel;
+            if (main != null && button?.DataContext != null)
+                main.SelectWorkspaceCommand.Execute(button.DataContext);
+
+            OpenTechReservPopup(button);
         }
 
         private void BreadcrumbCrumb_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
