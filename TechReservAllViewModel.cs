@@ -39,6 +39,7 @@ namespace Store.ViewModels.Main
 
                 _selectedWorkspaceIndex = value;
                 NotifyPropertyChanged("SelectedWorkspaceIndex");
+                NotifyPropertyChanged("SelectedWorkspace");
 
                 if (!_isRestoringSelection && value >= 0 && Workspaces != null)
                 {
@@ -71,6 +72,7 @@ namespace Store.ViewModels.Main
             {
                 _selectedWorkspaceIndex = targetIndex;
                 NotifyPropertyChanged("SelectedWorkspaceIndex");
+                NotifyPropertyChanged("SelectedWorkspace");
             }
             finally
             {
@@ -98,6 +100,17 @@ namespace Store.ViewModels.Main
             }
 
             RestoreLastSubSectionSelection();
+        }
+
+        public object SelectedWorkspace
+        {
+            get
+            {
+                if (Workspaces == null || _selectedWorkspaceIndex < 0)
+                    return null;
+
+                return Workspaces.Cast<object>().ElementAtOrDefault(_selectedWorkspaceIndex);
+            }
         }
     }
 }

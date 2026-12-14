@@ -2,6 +2,9 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Store.ViewModels.Main;
 
@@ -10,6 +13,8 @@ namespace Store.Views.Main
 	public partial class StoreMainView
 	{
         private bool _isSyncingSelection;
+        private bool _suppressSectionPopupToggle;
+        private Popup _openSectionPopup;
         private StoreMainViewModel _subscribedVm;
 
 		public StoreMainView()
@@ -90,6 +95,76 @@ namespace Store.Views.Main
 
             if (DataContext is StoreMainViewModel vm && MainTabs.SelectedIndex >= 0)
                 vm.SelectedWorkspaceIndex = MainTabs.SelectedIndex;
+        }
+
+        private void BreadcrumbSection_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (!(button?.DataContext is TechReservAllViewModel))
+                return;
+
+            if (_suppressSectionPopupToggle)
+                return;
+
+            var popup = FindSectionPopup(button);
+            if (popup == null || popup.IsOpen)
+                return;
+
+            popup.PlacementTarget = button;
+            _openSectionPopup = popup;
+            popup.IsOpen = true;
+        }
+
+        private void SubSectionPopup_Closed(object sender, EventArgs e)
+        {
+            if (ReferenceEquals(_openSectionPopup, sender))
+                _openSectionPopup = null;
+
+            _suppressSectionPopupToggle = true;
+            Dispatcher.BeginInvoke(new Action(() => _suppressSectionPopupToggle = false), DispatcherPriority.Input);
+        }
+
+        private void BreadcrumbSubList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            var list = sender as ListBox;
+            if (list == null)
+                return;
+
+            var container = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) as ListBoxItem;
+            if (container == null)
+                return;
+
+            var tech = list.DataContext as TechReservAllViewModel;
+            if (tech == null)
+                return;
+
+            var index = list.ItemContainerGenerator.IndexFromContainer(container);
+            if (index < 0)
+                return;
+
+            tech.SelectedWorkspaceIndex = index;
+
+            var main = DataContext as StoreMainViewModel;
+            if (main != null)
+                main.SelectWorkspaceCommand.Execute(tech);
+
+            if (_openSectionPopup != null)
+                _openSectionPopup.IsOpen = false;
+        }
+
+        private static Popup FindSectionPopup(Button button)
+        {
+            var grid = VisualTreeHelper.GetParent(button) as Grid;
+            if (grid == null)
+                return null;
+
+            foreach (var child in grid.Children)
+            {
+                if (child is Popup popup)
+                    return popup;
+            }
+
+            return null;
         }
 	}
 }
