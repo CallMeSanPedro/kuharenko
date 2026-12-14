@@ -166,7 +166,7 @@
                          BorderThickness="0"
                          Background="Transparent"
                          Padding="0"
-                         PreviewMouseLeftButtonUp="BreadcrumbSubList_PreviewMouseLeftButtonUp"
+                         PreviewMouseLeftButtonDown="BreadcrumbSubList_PreviewMouseLeftButtonDown"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          KeyboardNavigation.DirectionalNavigation="Cycle">
@@ -180,7 +180,12 @@
         </DataTemplate>
 
         <DataTemplate x:Key="TechReservCurrentCrumbTemplate">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Margin="0,0,8,0"
+                        Cursor="Hand"
+                        Background="Transparent"
+                        MouseLeftButtonUp="BreadcrumbCrumb_MouseLeftButtonUp">
                 <Path Data="M 0,0 L 4,4 L 0,8"
                       Stroke="{DynamicResource TextSecondary}"
                       StrokeThickness="1.4"
@@ -293,9 +298,10 @@
                                                PlacementTarget="{Binding ElementName=SectionButton}"
                                                Placement="Bottom"
                                                VerticalOffset="4"
-                                               StaysOpen="False"
+                                               StaysOpen="True"
                                                AllowsTransparency="True"
                                                PopupAnimation="Fade"
+                                               Opened="SubSectionPopup_Opened"
                                                Closed="SubSectionPopup_Closed">
                                             <ContentControl Content="{Binding}"
                                                             ContentTemplate="{StaticResource TechReservSubMenuTemplate}"

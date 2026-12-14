@@ -112,5 +112,31 @@ namespace Store.ViewModels.Main
                 return Workspaces.Cast<object>().ElementAtOrDefault(_selectedWorkspaceIndex);
             }
         }
+
+        public void SelectSubWorkspace(object workspace)
+        {
+            if (workspace == null || Workspaces == null)
+                return;
+
+            ActivateSubWorkspace(Workspaces.Cast<object>().ToList().IndexOf(workspace));
+        }
+
+        public void ActivateSubWorkspace(int index)
+        {
+            if (Workspaces == null || index < 0)
+                return;
+
+            if (index >= Workspaces.Cast<object>().Count())
+                return;
+
+            if (_selectedWorkspaceIndex == index)
+            {
+                NotifyPropertyChanged("SelectedWorkspaceIndex");
+                NotifyPropertyChanged("SelectedWorkspace");
+                return;
+            }
+
+            SelectedWorkspaceIndex = index;
+        }
     }
 }

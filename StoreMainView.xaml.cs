@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -13,8 +14,10 @@ namespace Store.Views.Main
 	public partial class StoreMainView
 	{
         private bool _isSyncingSelection;
+        private int _syncAttempts;
         private bool _suppressSectionPopupToggle;
         private Popup _openSectionPopup;
+        private Window _popupWindow;
         private StoreMainViewModel _subscribedVm;
 
 		public StoreMainView()
@@ -34,6 +37,7 @@ namespace Store.Views.Main
         private void StoreMainView_Unloaded(object sender, RoutedEventArgs e)
         {
             AttachViewModel(null);
+            DetachPopupWindow();
         }
 
         private void StoreMainView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -67,25 +71,45 @@ namespace Store.Views.Main
             if (!(DataContext is StoreMainViewModel vm) || MainTabs == null)
                 return;
 
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (MainTabs == null || MainTabs.Items.Count == 0)
-                    return;
+            _syncAttempts = 0;
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.Loaded);
+        }
 
-                var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, MainTabs.Items.Count - 1));
-                if (MainTabs.SelectedIndex != targetIndex)
-                {
-                    _isSyncingSelection = true;
-                    try
-                    {
-                        MainTabs.SelectedIndex = targetIndex;
-                    }
-                    finally
-                    {
-                        _isSyncingSelection = false;
-                    }
-                }
-            }), DispatcherPriority.Loaded);
+        private void ApplySelectedWorkspace(StoreMainViewModel vm)
+        {
+            if (!ReferenceEquals(DataContext, vm) || MainTabs == null)
+                return;
+
+            if (MainTabs.Items.Count == 0)
+            {
+                if (_syncAttempts++ < 8)
+                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+                return;
+            }
+
+            var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, MainTabs.Items.Count - 1));
+            if (MainTabs.SelectedIndex == targetIndex)
+            {
+                _syncAttempts = 0;
+                return;
+            }
+
+            _isSyncingSelection = true;
+            try
+            {
+                MainTabs.SelectedIndex = targetIndex;
+                MainTabs.UpdateLayout();
+            }
+            finally
+            {
+                _isSyncingSelection = false;
+            }
+
+            if (_syncAttempts >= 8 || MainTabs.SelectedIndex == targetIndex)
+                return;
+
+            _syncAttempts++;
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
         }
 
         private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -93,26 +117,83 @@ namespace Store.Views.Main
             if (_isSyncingSelection || !ReferenceEquals(e.OriginalSource, MainTabs) || !MainTabs.IsLoaded)
                 return;
 
-            if (DataContext is StoreMainViewModel vm && MainTabs.SelectedIndex >= 0)
-                vm.SelectedWorkspaceIndex = MainTabs.SelectedIndex;
+            if (!(DataContext is StoreMainViewModel vm) || MainTabs.Items.Count == 0)
+                return;
+
+            if (MainTabs.SelectedIndex == vm.SelectedWorkspaceIndex)
+            {
+                _syncAttempts = 0;
+                return;
+            }
+
+            if (_syncAttempts >= 8)
+                return;
+
+            _syncAttempts++;
+            ApplySelectedWorkspace(vm);
         }
 
         private void BreadcrumbSection_Click(object sender, RoutedEventArgs e)
         {
-            var button = sender as Button;
-            if (!(button?.DataContext is TechReservAllViewModel))
+            OpenTechReservPopup(sender as DependencyObject);
+        }
+
+        private void BreadcrumbCrumb_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            OpenTechReservPopup(sender as DependencyObject);
+            e.Handled = true;
+        }
+
+        private void OpenTechReservPopup(DependencyObject source)
+        {
+            var host = source as FrameworkElement;
+            if (!(host?.DataContext is TechReservAllViewModel) && FindTechReserv(host) == null)
                 return;
 
             if (_suppressSectionPopupToggle)
                 return;
 
-            var popup = FindSectionPopup(button);
-            if (popup == null || popup.IsOpen)
+            var popup = FindSectionPopup(source);
+            if (popup == null)
                 return;
 
-            popup.PlacementTarget = button;
+            if (popup.IsOpen)
+            {
+                popup.IsOpen = false;
+                return;
+            }
+
+            var placement = FindPlacementTarget(source) ?? host;
+            popup.PlacementTarget = placement;
+            popup.DataContext = placement.DataContext ?? host.DataContext;
             _openSectionPopup = popup;
-            popup.IsOpen = true;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_suppressSectionPopupToggle || !placement.IsLoaded || popup.IsOpen)
+                    return;
+
+                popup.DataContext = placement.DataContext ?? host.DataContext;
+                _openSectionPopup = popup;
+                popup.IsOpen = true;
+            }), DispatcherPriority.Background);
+        }
+
+        private void SubSectionPopup_Opened(object sender, EventArgs e)
+        {
+            var popup = sender as Popup;
+            _openSectionPopup = popup;
+            var target = popup?.PlacementTarget as FrameworkElement;
+            if (popup != null && target != null)
+                popup.DataContext = target.DataContext;
+
+            var window = Window.GetWindow(this);
+            if (window == null || ReferenceEquals(_popupWindow, window))
+                return;
+
+            DetachPopupWindow();
+            _popupWindow = window;
+            _popupWindow.PreviewMouseDown += Window_PreviewMouseDown_ClosePopup;
         }
 
         private void SubSectionPopup_Closed(object sender, EventArgs e)
@@ -124,25 +205,44 @@ namespace Store.Views.Main
             Dispatcher.BeginInvoke(new Action(() => _suppressSectionPopupToggle = false), DispatcherPriority.Input);
         }
 
-        private void BreadcrumbSubList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        private void Window_PreviewMouseDown_ClosePopup(object sender, MouseButtonEventArgs e)
+        {
+            var popup = _openSectionPopup;
+            if (popup == null || !popup.IsOpen)
+                return;
+
+            var source = e.OriginalSource as DependencyObject;
+            if (IsDescendant(popup.Child as DependencyObject, source))
+                return;
+            if (IsDescendant(popup.PlacementTarget as DependencyObject, source))
+                return;
+
+            popup.IsOpen = false;
+        }
+
+        private void BreadcrumbSubList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             var list = sender as ListBox;
             if (list == null)
                 return;
 
-            var container = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) as ListBoxItem;
+            var container = FindListBoxItem(e.OriginalSource as DependencyObject);
             if (container == null)
                 return;
 
-            var tech = list.DataContext as TechReservAllViewModel;
+            var tech = list.DataContext as TechReservAllViewModel ?? FindTechReserv(list);
             if (tech == null)
                 return;
 
+            var workspace = container.DataContext;
             var index = list.ItemContainerGenerator.IndexFromContainer(container);
+            if (index < 0 && workspace != null && tech.Workspaces != null)
+                index = tech.Workspaces.Cast<object>().ToList().IndexOf(workspace);
+
             if (index < 0)
                 return;
 
-            tech.SelectedWorkspaceIndex = index;
+            tech.ActivateSubWorkspace(index);
 
             var main = DataContext as StoreMainViewModel;
             if (main != null)
@@ -150,21 +250,115 @@ namespace Store.Views.Main
 
             if (_openSectionPopup != null)
                 _openSectionPopup.IsOpen = false;
+
+            e.Handled = true;
         }
 
-        private static Popup FindSectionPopup(Button button)
+        private void DetachPopupWindow()
         {
-            var grid = VisualTreeHelper.GetParent(button) as Grid;
-            if (grid == null)
-                return null;
+            if (_popupWindow == null)
+                return;
 
-            foreach (var child in grid.Children)
+            _popupWindow.PreviewMouseDown -= Window_PreviewMouseDown_ClosePopup;
+            _popupWindow = null;
+        }
+
+        private static ListBoxItem FindListBoxItem(DependencyObject source)
+        {
+            while (source != null && !(source is ListBoxItem))
+                source = VisualTreeHelper.GetParent(source) ?? LogicalTreeHelper.GetParent(source);
+
+            return source as ListBoxItem;
+        }
+
+        private static TechReservAllViewModel FindTechReserv(DependencyObject source)
+        {
+            while (source != null)
             {
-                if (child is Popup popup)
-                    return popup;
+                var fe = source as FrameworkElement;
+                if (fe?.DataContext is TechReservAllViewModel tech)
+                    return tech;
+
+                source = VisualTreeHelper.GetParent(source) ?? LogicalTreeHelper.GetParent(source);
             }
 
             return null;
+        }
+
+        private static FrameworkElement FindPlacementTarget(DependencyObject source)
+        {
+            var popup = FindSectionPopup(source);
+            var grid = popup == null ? null : VisualTreeHelper.GetParent(popup) as Grid;
+            if (grid == null)
+                return source as FrameworkElement;
+
+            foreach (var child in grid.Children)
+            {
+                if (child is Button button)
+                    return button;
+            }
+
+            return source as FrameworkElement;
+        }
+
+        private static Popup FindSectionPopup(DependencyObject source)
+        {
+            var current = source;
+            while (current != null)
+            {
+                var popup = FindPopupChild(current);
+                if (popup != null)
+                    return popup;
+
+                current = VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+            }
+
+            return null;
+        }
+
+        private static Popup FindPopupChild(DependencyObject node)
+        {
+            var grid = node as Grid;
+            if (grid != null)
+            {
+                foreach (var child in grid.Children)
+                {
+                    if (child is Popup popup)
+                        return popup;
+                }
+            }
+
+            var panel = node as Panel;
+            if (panel == null)
+                return null;
+
+            foreach (var child in panel.Children)
+            {
+                if (child is Popup popup)
+                    return popup;
+
+                var nested = FindPopupChild(child);
+                if (nested != null)
+                    return nested;
+            }
+
+            return null;
+        }
+
+        private static bool IsDescendant(DependencyObject root, DependencyObject node)
+        {
+            if (root == null || node == null)
+                return false;
+
+            while (node != null)
+            {
+                if (ReferenceEquals(node, root))
+                    return true;
+
+                node = VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node);
+            }
+
+            return false;
         }
 	}
 }

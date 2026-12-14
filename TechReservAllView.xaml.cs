@@ -10,6 +10,7 @@ namespace Store.Views.Main
     public partial class TechReservAllView
     {
         private bool _isSyncingSelection;
+        private int _syncAttempts;
         private TechReservAllViewModel _subscribedVm;
 
         public TechReservAllView()
@@ -62,25 +63,45 @@ namespace Store.Views.Main
             if (!(DataContext is TechReservAllViewModel vm) || SubTabs == null)
                 return;
 
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (SubTabs == null || SubTabs.Items.Count == 0)
-                    return;
+            _syncAttempts = 0;
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.Loaded);
+        }
 
-                var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, SubTabs.Items.Count - 1));
-                if (SubTabs.SelectedIndex != targetIndex)
-                {
-                    _isSyncingSelection = true;
-                    try
-                    {
-                        SubTabs.SelectedIndex = targetIndex;
-                    }
-                    finally
-                    {
-                        _isSyncingSelection = false;
-                    }
-                }
-            }), DispatcherPriority.Loaded);
+        private void ApplySelectedWorkspace(TechReservAllViewModel vm)
+        {
+            if (!ReferenceEquals(DataContext, vm) || SubTabs == null)
+                return;
+
+            if (SubTabs.Items.Count == 0)
+            {
+                if (_syncAttempts++ < 8)
+                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+                return;
+            }
+
+            var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, SubTabs.Items.Count - 1));
+            if (SubTabs.SelectedIndex == targetIndex)
+            {
+                _syncAttempts = 0;
+                return;
+            }
+
+            _isSyncingSelection = true;
+            try
+            {
+                SubTabs.SelectedIndex = targetIndex;
+                SubTabs.UpdateLayout();
+            }
+            finally
+            {
+                _isSyncingSelection = false;
+            }
+
+            if (_syncAttempts >= 8 || SubTabs.SelectedIndex == targetIndex)
+                return;
+
+            _syncAttempts++;
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
         }
 
         private void SubTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -88,8 +109,20 @@ namespace Store.Views.Main
             if (_isSyncingSelection || !ReferenceEquals(e.OriginalSource, SubTabs) || !SubTabs.IsLoaded)
                 return;
 
-            if (DataContext is TechReservAllViewModel vm && SubTabs.SelectedIndex >= 0)
-                vm.SelectedWorkspaceIndex = SubTabs.SelectedIndex;
+            if (!(DataContext is TechReservAllViewModel vm) || SubTabs.Items.Count == 0)
+                return;
+
+            if (SubTabs.SelectedIndex == vm.SelectedWorkspaceIndex)
+            {
+                _syncAttempts = 0;
+                return;
+            }
+
+            if (_syncAttempts >= 8)
+                return;
+
+            _syncAttempts++;
+            ApplySelectedWorkspace(vm);
         }
     }
 }
