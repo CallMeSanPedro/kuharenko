@@ -154,54 +154,19 @@
                 BorderThickness="0"
                 Visibility="{DynamicResource TopTabsVisibility}"
                 mah:TabControlHelper.Underlined="None">
-            <TabItem x:Name="WarehouseTab" Header="{loc:Tr Menu_Warehouse, Fallback=Склад}" Tag="{StaticResource EquipMasterViewModel}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=WarehouseTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
-            <TabItem x:Name="DocumentsTab" Header="{loc:Tr Title_Dokumenty, Fallback=Документы}" Tag="{StaticResource NodeDocumentViewModel}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=DocumentsTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
-            <TabItem x:Name="ReferencesTab" Header="{loc:Tr Menu_References, Fallback=Справочники}" Tag="{StaticResource StoreReferenceListMasterDetailViewModel}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=ReferencesTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
-            <TabItem x:Name="ReportsTab" Header="{loc:Tr Menu_Reports, Fallback=Отчёты}" Tag="{StaticResource StoreReportsListViewModel}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=ReportsTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
-            <TabItem x:Name="IntegrationTab" Header="{loc:Tr Menu_Integration, Fallback=Интеграция}" Tag="{StaticResource OebsCommandsViewModel}" Visibility="{Binding Path=CanMenuOebs, Converter={x:Static controls:BooleanToVisibilityConverter.Instance}}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=IntegrationTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
-            <TabItem x:Name="AuditTab" Header="{loc:Tr Menu_Audit, Fallback=Аудит}" Tag="{StaticResource AuditViewModel}" Visibility="{Binding Path=CanMenuAudit, Converter={x:Static controls:BooleanToVisibilityConverter.Instance}}">
-                <b:Interaction.Triggers>
-                    <b:EventTrigger EventName="PreviewMouseLeftButtonUp">
-                        <input:EventToCommand Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
-                                              CommandParameter="{Binding ElementName=AuditTab, Path=Tag}"/>
-                    </b:EventTrigger>
-                </b:Interaction.Triggers>
-            </TabItem>
+            <b:Interaction.Triggers>
+                <b:EventTrigger EventName="SelectionChanged">
+                    <input:EventToCommand x:Name="EventToCommand"
+                                      Command="{Binding ElementName=View, Path=DataContext.DialogCommand}"
+                                      CommandParameter="{Binding ElementName=LinksBorder, Path=SelectedItem.Tag}"/>
+                </b:EventTrigger>
+            </b:Interaction.Triggers>
+            <TabItem Header="{loc:Tr Menu_Warehouse, Fallback=Склад}" Tag="{StaticResource EquipMasterViewModel}"/>
+            <TabItem Header="{loc:Tr Title_Dokumenty, Fallback=Документы}" Tag="{StaticResource NodeDocumentViewModel}"/>
+            <TabItem Header="{loc:Tr Menu_References, Fallback=Справочники}" Tag="{StaticResource StoreReferenceListMasterDetailViewModel}"/>
+            <TabItem Header="{loc:Tr Menu_Reports, Fallback=Отчёты}" Tag="{StaticResource StoreReportsListViewModel}"/>
+            <TabItem Header="{loc:Tr Menu_Integration, Fallback=Интеграция}" Tag="{StaticResource OebsCommandsViewModel}" Visibility="{Binding Path=CanMenuOebs, Converter={x:Static controls:BooleanToVisibilityConverter.Instance}}"/>
+            <TabItem Header="{loc:Tr Menu_Audit, Fallback=Аудит}" Tag="{StaticResource AuditViewModel}" Visibility="{Binding Path=CanMenuAudit, Converter={x:Static controls:BooleanToVisibilityConverter.Instance}}"/>
         </TabControl>
 
         <!-- Sidebar Mode Active Section Title in Header -->
