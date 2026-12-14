@@ -332,7 +332,7 @@ namespace Store.Views.Main
             if (panel == null)
                 return null;
 
-            foreach (var child in panel.Children)
+            foreach (UIElement child in panel.Children)
             {
                 if (child is Popup popup)
                     return popup;
