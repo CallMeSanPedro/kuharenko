@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -14,6 +15,7 @@ namespace Store.Views.Main
 	public partial class StoreMainView
 	{
         private bool _isSyncingSelection;
+        private bool _needsVisualRestore;
         private int _syncAttempts;
         private bool _suppressSectionPopupToggle;
         private Popup _openSectionPopup;
@@ -32,35 +34,48 @@ namespace Store.Views.Main
         private void StoreMainView_Loaded(object sender, RoutedEventArgs e)
         {
             AttachViewModel(DataContext as StoreMainViewModel);
-            RestoreVisibleTabs();
+            if (_needsVisualRestore)
+                RestoreVisibleTabs();
+            else
+                SyncSelectedWorkspace();
         }
 
         private void StoreMainView_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (IsLoaded && IsVisible)
+            if (!IsVisible)
+            {
+                _needsVisualRestore = true;
+                return;
+            }
+
+            if (IsLoaded && _needsVisualRestore)
                 RestoreVisibleTabs();
         }
 
         private void RestoreVisibleTabs()
         {
-            if (BreadcrumbSections != null
-                && BreadcrumbSections.Items.Count > 0
-                && BreadcrumbSections.ItemContainerGenerator.ContainerFromIndex(0) == null)
+            _needsVisualRestore = false;
+
+            if (_openSectionPopup != null)
+                _openSectionPopup.IsOpen = false;
+
+            try
             {
-                try
-                {
+                if (BreadcrumbSections != null && BreadcrumbSections.Items.Count > 0)
                     BreadcrumbSections.Items.Refresh();
-                }
-                catch (InvalidOperationException)
-                {
-                }
+            }
+            catch (InvalidOperationException)
+            {
             }
 
             SyncSelectedWorkspace(force: true);
+            LayoutRoot?.InvalidateMeasure();
+            LayoutRoot?.UpdateLayout();
         }
 
         private void StoreMainView_Unloaded(object sender, RoutedEventArgs e)
         {
+            _needsVisualRestore = true;
             AttachViewModel(null);
             DetachPopupWindow();
         }
@@ -105,6 +120,9 @@ namespace Store.Views.Main
             if (!ReferenceEquals(DataContext, vm) || MainTabs == null)
                 return;
 
+            if (force)
+                RebuildTabHost(MainTabs);
+
             if (MainTabs.Items.Count == 0)
             {
                 if (_syncAttempts++ < 8)
@@ -122,13 +140,12 @@ namespace Store.Views.Main
             _isSyncingSelection = true;
             try
             {
-                // После ухода в другой пункт главного меню и возврата индекс не меняется,
-                // и ContentPresenter не вставляет ту же страницу повторно.
                 if (MainTabs.SelectedIndex == targetIndex)
                     MainTabs.SelectedIndex = -1;
 
                 MainTabs.SelectedIndex = targetIndex;
                 MainTabs.UpdateLayout();
+                ReattachSelectedContent(MainTabs);
             }
             finally
             {
@@ -373,6 +390,76 @@ namespace Store.Views.Main
                     return popup;
 
                 var nested = FindPopupChild(child);
+                if (nested != null)
+                    return nested;
+            }
+
+            return null;
+        }
+
+        private static void RebuildTabHost(TabControl tabs)
+        {
+            if (tabs == null)
+                return;
+
+            var template = tabs.Template;
+            if (template != null)
+            {
+                tabs.Template = null;
+                tabs.Template = template;
+                tabs.ApplyTemplate();
+            }
+
+            var itemsBinding = BindingOperations.GetBinding(tabs, ItemsControl.ItemsSourceProperty);
+            if (itemsBinding != null)
+                BindingOperations.SetBinding(tabs, ItemsControl.ItemsSourceProperty, itemsBinding);
+
+            try
+            {
+                if (tabs.Items.Count > 0)
+                    tabs.Items.Refresh();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            tabs.UpdateLayout();
+        }
+
+        private static void ReattachSelectedContent(TabControl tabs)
+        {
+            var content = tabs.SelectedContent as UIElement;
+            if (content == null || VisualTreeHelper.GetParent(content) != null)
+                return;
+
+            var presenter = FindSelectedContentPresenter(tabs);
+            if (presenter == null)
+                return;
+
+            try
+            {
+                presenter.Content = null;
+                presenter.Content = content;
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private static ContentPresenter FindSelectedContentPresenter(DependencyObject node)
+        {
+            if (node == null)
+                return null;
+
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(node, i);
+                var presenter = child as ContentPresenter;
+                if (presenter != null && presenter.Name == "PART_SelectedContentHost")
+                    return presenter;
+
+                var nested = FindSelectedContentPresenter(child);
                 if (nested != null)
                     return nested;
             }

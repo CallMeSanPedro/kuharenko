@@ -18,9 +18,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
-                        <Grid>
-                            <TabPanel IsItemsHost="True" Height="0" Visibility="Hidden"/>
+                        <Grid ClipToBounds="True">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="0"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TabPanel x:Name="HeaderPanel" Grid.Row="0" IsItemsHost="True"/>
                             <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              Grid.Row="1"
                                               ContentSource="SelectedContent"
                                               Margin="{TemplateBinding Padding}"/>
                         </Grid>

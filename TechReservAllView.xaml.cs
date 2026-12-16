@@ -2,6 +2,8 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Store.ViewModels.Main;
 
@@ -10,6 +12,7 @@ namespace Store.Views.Main
     public partial class TechReservAllView
     {
         private bool _isSyncingSelection;
+        private bool _needsVisualRestore;
         private int _syncAttempts;
         private TechReservAllViewModel _subscribedVm;
 
@@ -25,17 +28,30 @@ namespace Store.Views.Main
         private void TechReservAllView_Loaded(object sender, RoutedEventArgs e)
         {
             AttachViewModel(DataContext as TechReservAllViewModel);
-            SyncSelectedWorkspace(force: true);
+            if (_needsVisualRestore)
+                SyncSelectedWorkspace(force: true);
+            else
+                SyncSelectedWorkspace();
         }
 
         private void TechReservAllView_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (IsLoaded && IsVisible)
+            if (!IsVisible)
+            {
+                _needsVisualRestore = true;
+                return;
+            }
+
+            if (IsLoaded && _needsVisualRestore)
+            {
+                _needsVisualRestore = false;
                 SyncSelectedWorkspace(force: true);
+            }
         }
 
         private void TechReservAllView_Unloaded(object sender, RoutedEventArgs e)
         {
+            _needsVisualRestore = true;
             AttachViewModel(null);
         }
 
@@ -79,6 +95,9 @@ namespace Store.Views.Main
             if (!ReferenceEquals(DataContext, vm) || SubTabs == null)
                 return;
 
+            if (force)
+                RebuildTabHost(SubTabs);
+
             if (SubTabs.Items.Count == 0)
             {
                 if (_syncAttempts++ < 8)
@@ -101,6 +120,7 @@ namespace Store.Views.Main
 
                 SubTabs.SelectedIndex = targetIndex;
                 SubTabs.UpdateLayout();
+                ReattachSelectedContent(SubTabs);
             }
             finally
             {
@@ -133,6 +153,76 @@ namespace Store.Views.Main
 
             _syncAttempts++;
             ApplySelectedWorkspace(vm, force: true);
+        }
+
+        private static void RebuildTabHost(TabControl tabs)
+        {
+            if (tabs == null)
+                return;
+
+            var template = tabs.Template;
+            if (template != null)
+            {
+                tabs.Template = null;
+                tabs.Template = template;
+                tabs.ApplyTemplate();
+            }
+
+            var itemsBinding = BindingOperations.GetBinding(tabs, ItemsControl.ItemsSourceProperty);
+            if (itemsBinding != null)
+                BindingOperations.SetBinding(tabs, ItemsControl.ItemsSourceProperty, itemsBinding);
+
+            try
+            {
+                if (tabs.Items.Count > 0)
+                    tabs.Items.Refresh();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            tabs.UpdateLayout();
+        }
+
+        private static void ReattachSelectedContent(TabControl tabs)
+        {
+            var content = tabs.SelectedContent as UIElement;
+            if (content == null || VisualTreeHelper.GetParent(content) != null)
+                return;
+
+            var presenter = FindSelectedContentPresenter(tabs);
+            if (presenter == null)
+                return;
+
+            try
+            {
+                presenter.Content = null;
+                presenter.Content = content;
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private static ContentPresenter FindSelectedContentPresenter(DependencyObject node)
+        {
+            if (node == null)
+                return null;
+
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(node, i);
+                var presenter = child as ContentPresenter;
+                if (presenter != null && presenter.Name == "PART_SelectedContentHost")
+                    return presenter;
+
+                var nested = FindSelectedContentPresenter(child);
+                if (nested != null)
+                    return nested;
+            }
+
+            return null;
         }
     }
 }
