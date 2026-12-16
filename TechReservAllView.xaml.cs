@@ -19,12 +19,19 @@ namespace Store.Views.Main
             Loaded += TechReservAllView_Loaded;
             Unloaded += TechReservAllView_Unloaded;
             DataContextChanged += TechReservAllView_DataContextChanged;
+            IsVisibleChanged += TechReservAllView_IsVisibleChanged;
         }
 
         private void TechReservAllView_Loaded(object sender, RoutedEventArgs e)
         {
             AttachViewModel(DataContext as TechReservAllViewModel);
-            SyncSelectedWorkspace();
+            SyncSelectedWorkspace(force: true);
+        }
+
+        private void TechReservAllView_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsLoaded && IsVisible)
+                SyncSelectedWorkspace(force: true);
         }
 
         private void TechReservAllView_Unloaded(object sender, RoutedEventArgs e)
@@ -35,7 +42,7 @@ namespace Store.Views.Main
         private void TechReservAllView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             AttachViewModel(e.NewValue as TechReservAllViewModel);
-            SyncSelectedWorkspace();
+            SyncSelectedWorkspace(IsLoaded);
         }
 
         private void AttachViewModel(TechReservAllViewModel vm)
@@ -58,16 +65,16 @@ namespace Store.Views.Main
                 SyncSelectedWorkspace();
         }
 
-        private void SyncSelectedWorkspace()
+        private void SyncSelectedWorkspace(bool force = false)
         {
             if (!(DataContext is TechReservAllViewModel vm) || SubTabs == null)
                 return;
 
             _syncAttempts = 0;
-            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.Loaded);
         }
 
-        private void ApplySelectedWorkspace(TechReservAllViewModel vm)
+        private void ApplySelectedWorkspace(TechReservAllViewModel vm, bool force)
         {
             if (!ReferenceEquals(DataContext, vm) || SubTabs == null)
                 return;
@@ -75,12 +82,12 @@ namespace Store.Views.Main
             if (SubTabs.Items.Count == 0)
             {
                 if (_syncAttempts++ < 8)
-                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.ContextIdle);
                 return;
             }
 
             var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, SubTabs.Items.Count - 1));
-            if (SubTabs.SelectedIndex == targetIndex)
+            if (!force && SubTabs.SelectedIndex == targetIndex)
             {
                 _syncAttempts = 0;
                 return;
@@ -89,6 +96,9 @@ namespace Store.Views.Main
             _isSyncingSelection = true;
             try
             {
+                if (SubTabs.SelectedIndex == targetIndex)
+                    SubTabs.SelectedIndex = -1;
+
                 SubTabs.SelectedIndex = targetIndex;
                 SubTabs.UpdateLayout();
             }
@@ -101,7 +111,7 @@ namespace Store.Views.Main
                 return;
 
             _syncAttempts++;
-            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.ContextIdle);
         }
 
         private void SubTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -122,7 +132,7 @@ namespace Store.Views.Main
                 return;
 
             _syncAttempts++;
-            ApplySelectedWorkspace(vm);
+            ApplySelectedWorkspace(vm, force: true);
         }
     }
 }

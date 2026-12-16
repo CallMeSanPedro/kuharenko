@@ -26,12 +26,37 @@ namespace Store.Views.Main
             Loaded += StoreMainView_Loaded;
             Unloaded += StoreMainView_Unloaded;
             DataContextChanged += StoreMainView_DataContextChanged;
+            IsVisibleChanged += StoreMainView_IsVisibleChanged;
 		}
 
         private void StoreMainView_Loaded(object sender, RoutedEventArgs e)
         {
             AttachViewModel(DataContext as StoreMainViewModel);
-            SyncSelectedWorkspace();
+            RestoreVisibleTabs();
+        }
+
+        private void StoreMainView_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsLoaded && IsVisible)
+                RestoreVisibleTabs();
+        }
+
+        private void RestoreVisibleTabs()
+        {
+            if (BreadcrumbSections != null
+                && BreadcrumbSections.Items.Count > 0
+                && BreadcrumbSections.ItemContainerGenerator.ContainerFromIndex(0) == null)
+            {
+                try
+                {
+                    BreadcrumbSections.Items.Refresh();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+
+            SyncSelectedWorkspace(force: true);
         }
 
         private void StoreMainView_Unloaded(object sender, RoutedEventArgs e)
@@ -43,7 +68,7 @@ namespace Store.Views.Main
         private void StoreMainView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             AttachViewModel(e.NewValue as StoreMainViewModel);
-            SyncSelectedWorkspace();
+            SyncSelectedWorkspace(IsLoaded);
         }
 
         private void AttachViewModel(StoreMainViewModel vm)
@@ -66,16 +91,16 @@ namespace Store.Views.Main
                 SyncSelectedWorkspace();
         }
 
-        private void SyncSelectedWorkspace()
+        private void SyncSelectedWorkspace(bool force = false)
         {
             if (!(DataContext is StoreMainViewModel vm) || MainTabs == null)
                 return;
 
             _syncAttempts = 0;
-            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.Loaded);
         }
 
-        private void ApplySelectedWorkspace(StoreMainViewModel vm)
+        private void ApplySelectedWorkspace(StoreMainViewModel vm, bool force)
         {
             if (!ReferenceEquals(DataContext, vm) || MainTabs == null)
                 return;
@@ -83,12 +108,12 @@ namespace Store.Views.Main
             if (MainTabs.Items.Count == 0)
             {
                 if (_syncAttempts++ < 8)
-                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+                    Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.ContextIdle);
                 return;
             }
 
             var targetIndex = Math.Max(0, Math.Min(vm.SelectedWorkspaceIndex, MainTabs.Items.Count - 1));
-            if (MainTabs.SelectedIndex == targetIndex)
+            if (!force && MainTabs.SelectedIndex == targetIndex)
             {
                 _syncAttempts = 0;
                 return;
@@ -97,6 +122,11 @@ namespace Store.Views.Main
             _isSyncingSelection = true;
             try
             {
+                // После ухода в другой пункт главного меню и возврата индекс не меняется,
+                // и ContentPresenter не вставляет ту же страницу повторно.
+                if (MainTabs.SelectedIndex == targetIndex)
+                    MainTabs.SelectedIndex = -1;
+
                 MainTabs.SelectedIndex = targetIndex;
                 MainTabs.UpdateLayout();
             }
@@ -109,7 +139,7 @@ namespace Store.Views.Main
                 return;
 
             _syncAttempts++;
-            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm)), DispatcherPriority.ContextIdle);
+            Dispatcher.BeginInvoke(new Action(() => ApplySelectedWorkspace(vm, force)), DispatcherPriority.ContextIdle);
         }
 
         private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -130,7 +160,7 @@ namespace Store.Views.Main
                 return;
 
             _syncAttempts++;
-            ApplySelectedWorkspace(vm);
+            ApplySelectedWorkspace(vm, force: true);
         }
 
         private void BreadcrumbSection_Click(object sender, RoutedEventArgs e)
