@@ -4,41 +4,10 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="clr-namespace:DatumNode.Controls;assembly=DatumNode.Controls"
-    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
     mc:Ignorable="d"
     d:DesignHeight="300" d:DesignWidth="400">
-    <controls:UserView.Resources>
-        <Style x:Key="HeaderlessSubTabControlStyle" TargetType="TabControl">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="SnapsToDevicePixels" Value="True"/>
-            <Setter Property="mah:TabControlHelper.Underlined" Value="None"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabControl">
-                        <Grid ClipToBounds="True">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="0"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TabPanel x:Name="HeaderPanel" Grid.Row="0" IsItemsHost="True"/>
-                            <ContentPresenter x:Name="PART_SelectedContentHost"
-                                              Grid.Row="1"
-                                              ContentSource="SelectedContent"
-                                              Margin="{TemplateBinding Padding}"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </controls:UserView.Resources>
 
     <Grid x:Name="LayoutRoot" Background="{DynamicResource CardBg}" Margin="0,4,0,0">
-        <controls:TabControl x:Name="SubTabs"
-                             Style="{StaticResource HeaderlessSubTabControlStyle}"
-                             SelectionChanged="SubTabs_SelectionChanged"
-                             ItemsSource="{Binding Path=Workspaces, Converter={x:Static controls:TabConverter.Instance}}"/>
+        <controls:DataContentPresenter Content="{Binding SelectedWorkspace}"/>
     </Grid>
 </controls:UserView>

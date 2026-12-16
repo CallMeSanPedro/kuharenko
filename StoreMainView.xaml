@@ -4,7 +4,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:Controls1="clr-namespace:DatumNode.Controls;assembly=DatumNode.Controls"
-    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
     xmlns:converters="clr-namespace:Store.Views.Converters"
     xmlns:icon="clr-namespace:Store.Views.Icons"
     xmlns:system="clr-namespace:System;assembly=System.Runtime"
@@ -15,7 +14,6 @@
         <system:Boolean x:Key="BoolTrue">True</system:Boolean>
         <system:Boolean x:Key="BoolFalse">False</system:Boolean>
 
-        <!-- Кнопка верхнеуровневого раздела в Breadcrumb -->
         <Style x:Key="BreadcrumbSectionButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -87,7 +85,6 @@
             </Setter>
         </Style>
 
-        <!-- Пункты выпадающего меню подразделов «Складские остатки» -->
         <Style x:Key="BreadcrumbDropDownItemStyle" TargetType="ListBoxItem">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -148,37 +145,6 @@
             </Setter>
         </Style>
 
-        <DataTemplate x:Key="TechReservSubMenuTemplate">
-            <Border Background="{DynamicResource CardBg}"
-                    BorderBrush="{DynamicResource CardBorder}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="4"
-                    MinWidth="210"
-                    SnapsToDevicePixels="True">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270" Opacity="0.14" Color="#0F172A"/>
-                </Border.Effect>
-                <ListBox ItemsSource="{Binding Workspaces}"
-                         SelectedIndex="{Binding SelectedWorkspaceIndex, Mode=OneWay}"
-                         ItemContainerStyle="{StaticResource BreadcrumbDropDownItemStyle}"
-                         Style="{x:Null}"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         Padding="0"
-                         PreviewMouseLeftButtonDown="BreadcrumbSubList_PreviewMouseLeftButtonDown"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         KeyboardNavigation.DirectionalNavigation="Cycle">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Vertical"/>
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                </ListBox>
-            </Border>
-        </DataTemplate>
-
         <DataTemplate x:Key="TechReservCurrentCrumbTemplate">
             <StackPanel Orientation="Horizontal"
                         VerticalAlignment="Center"
@@ -201,33 +167,6 @@
                            VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
-
-        <!-- Хост-TabControl без собственной шапки вкладок -->
-        <Style x:Key="HeaderlessMainTabControlStyle" TargetType="TabControl">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="SnapsToDevicePixels" Value="True"/>
-            <Setter Property="mah:TabControlHelper.Underlined" Value="None"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabControl">
-                        <Grid ClipToBounds="True">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="0"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TabPanel x:Name="HeaderPanel" Grid.Row="0" IsItemsHost="True"/>
-                            <ContentPresenter x:Name="PART_SelectedContentHost"
-                                              Grid.Row="1"
-                                              ContentSource="SelectedContent"
-                                              Margin="{TemplateBinding Padding}"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Controls1:UserView.Resources>
 
     <Grid x:Name="LayoutRoot" Background="{DynamicResource CardBg}">
@@ -236,7 +175,6 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Breadcrumb: Склад › [Складские остатки ▾] › выбранный подраздел | [Документы] [Параметры] [Партии] -->
         <Border Grid.Row="0"
                 MinHeight="36"
                 Background="{DynamicResource Sidebar.Bg}"
@@ -252,7 +190,6 @@
                           Background="Transparent"
                           VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- Сегмент склада -->
                     <Image Width="16" Height="16"
                            Margin="0,0,6,0"
                            VerticalAlignment="Center"
@@ -267,7 +204,6 @@
                                VerticalAlignment="Center"
                                ToolTip="{Binding CurrentStoreName}"/>
 
-                    <!-- Разделитель › -->
                     <Path Data="M 0,0 L 4,4 L 0,8"
                           Stroke="{DynamicResource TextSecondary}"
                           StrokeThickness="1.4"
@@ -277,7 +213,6 @@
                           Margin="8,1,8,0"
                           VerticalAlignment="Center"/>
 
-                    <!-- Разделы верхнего уровня. «Складские остатки» открывают выпадающий список вкладок TechReservAll -->
                     <ItemsControl x:Name="BreadcrumbSections"
                                   ItemsSource="{Binding Workspaces}"
                                   VerticalAlignment="Center">
@@ -289,35 +224,19 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Grid VerticalAlignment="Center">
-                                        <Button x:Name="SectionButton"
-                                                Style="{StaticResource BreadcrumbSectionButtonStyle}"
-                                                Click="BreadcrumbSection_Click"
-                                                Command="{Binding DataContext.SelectWorkspaceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}">
-                                            <Button.Tag>
-                                                <MultiBinding Converter="{x:Static converters:ObjectReferenceEqualsConverter.Instance}">
-                                                    <Binding/>
-                                                    <Binding Path="DataContext.ActiveSection" RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
-                                                </MultiBinding>
-                                            </Button.Tag>
-                                        </Button>
-                                        <Popup x:Name="SubSectionPopup"
-                                               PlacementTarget="{Binding ElementName=SectionButton}"
-                                               Placement="Bottom"
-                                               VerticalOffset="4"
-                                               StaysOpen="True"
-                                               AllowsTransparency="True"
-                                               PopupAnimation="Fade"
-                                               Opened="SubSectionPopup_Opened"
-                                               Closed="SubSectionPopup_Closed">
-                                            <ContentControl Content="{Binding}"
-                                                            ContentTemplate="{StaticResource TechReservSubMenuTemplate}"
-                                                            Focusable="False"/>
-                                        </Popup>
-                                    </Grid>
+                                    <Button x:Name="SectionButton"
+                                            Style="{StaticResource BreadcrumbSectionButtonStyle}"
+                                            Click="BreadcrumbSection_Click"
+                                            Command="{Binding DataContext.SelectWorkspaceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Tag>
+                                            <MultiBinding Converter="{x:Static converters:ObjectReferenceEqualsConverter.Instance}">
+                                                <Binding/>
+                                                <Binding Path="DataContext.ActiveSection" RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
+                                            </MultiBinding>
+                                        </Button.Tag>
+                                    </Button>
 
-                                    <!-- Текущий подраздел TechReservAll, пока «Складские остатки» активны -->
                                     <ContentControl Content="{Binding}" Focusable="False" VerticalAlignment="Center">
                                         <ContentControl.Style>
                                             <Style TargetType="ContentControl">
@@ -343,11 +262,46 @@
             </ScrollViewer>
         </Border>
 
-        <!-- Контент активного раздела -->
-        <Controls1:TabControl Grid.Row="1"
-                              x:Name="MainTabs"
-                              Style="{StaticResource HeaderlessMainTabControlStyle}"
-                              SelectionChanged="MainTabs_SelectionChanged"
-                              ItemsSource="{Binding Path=Workspaces, Converter={x:Static Controls1:TabConverter.Instance}}"/>
+        <Popup x:Name="TechReservPopup"
+               DataContext="{x:Null}"
+               Placement="Bottom"
+               VerticalOffset="4"
+               StaysOpen="True"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               Opened="TechReservPopup_Opened"
+               Closed="TechReservPopup_Closed">
+            <Border Background="{DynamicResource CardBg}"
+                    BorderBrush="{DynamicResource CardBorder}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="4"
+                    MinWidth="210"
+                    SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270" Opacity="0.14" Color="#0F172A"/>
+                </Border.Effect>
+                <ListBox x:Name="TechReservSubList"
+                         ItemsSource="{Binding Workspaces}"
+                         SelectedIndex="{Binding SelectedWorkspaceIndex, Mode=OneWay}"
+                         ItemContainerStyle="{StaticResource BreadcrumbDropDownItemStyle}"
+                         Style="{x:Null}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         Padding="0"
+                         PreviewMouseLeftButtonDown="BreadcrumbSubList_PreviewMouseLeftButtonDown"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+            </Border>
+        </Popup>
+
+        <Controls1:DataContentPresenter Grid.Row="1" Content="{Binding ActiveSection}"/>
     </Grid>
 </Controls1:UserView>

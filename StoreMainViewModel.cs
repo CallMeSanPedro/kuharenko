@@ -37,7 +37,12 @@ namespace Store.ViewModels.Main
                 return;
 
             var idx = Workspaces.Cast<object>().ToList().IndexOf(workspace);
-            if (idx >= 0)
+            if (idx < 0)
+                return;
+
+            if (_selectedWorkspaceIndex == idx)
+                UpdateActiveSection();
+            else
                 SelectedWorkspaceIndex = idx;
         }
 
